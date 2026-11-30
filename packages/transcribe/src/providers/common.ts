@@ -88,7 +88,12 @@ export const NO_SPEECH_GAP_REASON = "no speech detected";
  *
  * A recording that is one piece is always transcribed.
  */
-export async function piecesWithoutSpeech(input: AudioInput, plan: ChunkPlan[], engine: "strict" | "invents"): Promise<Set<number>> {
+export async function piecesWithoutSpeech(
+  input: AudioInput,
+  plan: ChunkPlan[],
+  engine: "strict" | "invents",
+  range: "extract" | "core" = "extract",
+): Promise<Set<number>> {
   if (plan.length <= 1) return new Set();
   let spans: SilenceSpan[] | null = null;
   if (engine === "invents" && !(await input.quiet?.())) spans = await input.silences();
@@ -96,7 +101,12 @@ export async function piecesWithoutSpeech(input: AudioInput, plan: ChunkPlan[], 
   if (!spans) return new Set();
   const quiet = spans;
   return new Set(
-    plan.filter((p) => speechSecIn(quiet, p.extractStartSec, p.extractStartSec + p.extractDurSec) < MIN_SPEECH_SEC).map((p) => p.index),
+    plan.filter((p) => {
+      const extractEnd = p.extractStartSec + p.extractDurSec;
+      const start = range === "core" ? Math.max(p.keepStartSec, p.extractStartSec) : p.extractStartSec;
+      const end = range === "core" ? Math.min(p.keepEndSec, extractEnd) : extractEnd;
+      return speechSecIn(quiet, start, end) < MIN_SPEECH_SEC;
+    }).map((p) => p.index),
   );
 }
 

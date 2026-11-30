@@ -206,8 +206,8 @@ export async function transcribeLocal(
   const opts = LOCAL_CHUNKING[model];
   const silences = await input.silences();
   const plan = planChunks(silences, total, opts);
-  // A piece with no speech is not run (Whisper invents words in silence), and says so as a gap.
-  const noSpeech = await piecesWithoutSpeech(input, plan, model === "english-fast" ? "strict" : "invents");
+  // Skip pieces with no speech in the timeline range they own.
+  const noSpeech = await piecesWithoutSpeech(input, plan, model === "english-fast" ? "strict" : "invents", "core");
   // Parakeet loses speech in a piece that is mostly dead silence (it normalises
   // over the whole piece), so each piece is trimmed to its speech first.
   const quiet = input.noSpeech ? await input.noSpeech() : [];
@@ -247,7 +247,7 @@ export async function transcribeLocal(
   for (const p of withSpeech) {
     const a = answers.get(p.index);
     if (!a) {
-      gaps.push(pieceGap(p, "the local model could not transcribe this part"));
+      gaps.push(pieceGap(plan[p.index], "the local model could not transcribe this part"));
       continue;
     }
     succeeded++;
